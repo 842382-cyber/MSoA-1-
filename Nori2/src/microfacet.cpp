@@ -98,14 +98,15 @@ public:
         Vector3f wh = Warp::squareToBeckmann(_sample, m_alpha->eval(bRec.uv)[0]);
         bRec.wo = 2.0f * bRec.wi.dot(wh) * wh - bRec.wi;
 
-        if (Frame::cosTheta(bRec.wo) <= 0)
+        float cosThetaO = Frame::cosTheta(bRec.wo);
+        if (cosThetaO <= 0)
             return Color3f(0.0f);
 
         float pdfVal = pdf(bRec);
         if (pdfVal <= 0.0f)
             return Color3f(0.0f);
 
-        return eval(bRec) * Frame::cosTheta(bRec.wo) / pdfVal;
+        return eval(bRec) * cosThetaO / pdfVal;
     }
 
     bool isDiffuse() const {
@@ -340,11 +341,11 @@ public:
         float ks = std::max(float(KS_THRES), Reflectance::fresnel(Frame::cosTheta(bRec.wi), m_extIOR, m_intIOR));
 
         if (ks >= 1.0f || _sample.x() < ks) {
-            Point2f sample2(std::min(_sample.x() / ks, 1.0f - Epsilon), _sample.y()); // sampleReuse manual
+            Point2f sample2(std::min(_sample.x() / ks, 1.0f - Epsilon), _sample.y()); // manual sampleReuse
             Vector3f wh = Warp::squareToBeckmann(sample2, m_alpha->eval(bRec.uv)[0]);
             bRec.wo = 2.0f * bRec.wi.dot(wh) * wh - bRec.wi;
         } else {
-            Point2f sample2(std::min((_sample.x() - ks) / (1.0f - ks), 1.0f - Epsilon), _sample.y()); // sampleReuse manual
+            Point2f sample2(std::min((_sample.x() - ks) / (1.0f - ks), 1.0f - Epsilon), _sample.y()); // manual sampleReuse
             bRec.wo = Warp::squareToCosineHemisphere(sample2);
         }
 

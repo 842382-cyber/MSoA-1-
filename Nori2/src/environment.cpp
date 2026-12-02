@@ -1,3 +1,4 @@
+
 /*
 	This file is part of Nori, a simple educational ray tracer
 	Copyright (c) 2020 by Adrian Jarabo
@@ -87,7 +88,7 @@ public:
 		lRec.wi = Warp::squareToUniformSphere(sample);
 		lRec.dist = std::numeric_limits<float>::infinity();
 		lRec.emitter = this;
-		lRec.pdf = Warp::squareToUniformSpherePdf(lRec.wi);
+		lRec.pdf = pdf(lRec);
 		lRec.p = lRec.ref + lRec.wi;
 
 		if (lRec.pdf <= 0.0f)
