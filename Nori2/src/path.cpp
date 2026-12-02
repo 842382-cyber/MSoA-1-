@@ -13,7 +13,7 @@ public:
     }
 
     Color3f Li(const Scene* scene, Sampler* sampler, const Ray3f& ray) const {
-
+        static int bounces=0;
         Color3f Lo(0.);
         
         // Find the surface that is visible in the requested direction
@@ -25,7 +25,7 @@ public:
         if (its.mesh->isEmitter()){
             // If the intersection point is on an emitter, add its emitted radiance
             EmitterQueryRecord emitterRecord(its.mesh->getEmitter(), ray.o, its.p, its.shFrame.n, its.uv);
-            Lo += its.mesh->getEmitter()->eval(emitterRecord);
+            return its.mesh->getEmitter()->eval(emitterRecord);
         }
 
         if (scene->getLights().empty())
@@ -46,20 +46,38 @@ public:
         Vector3f wo = its.toWorld(bRec.wo);
             
         Ray3f bsdfRay(its.p, wo);
-        Intersection its_light;
-        if (scene->rayIntersect(bsdfRay, its_light)) {
-            if (its_light.mesh->isEmitter()){
-                EmitterQueryRecord emitterRecord(its_light.mesh->getEmitter(), its.p, its_light.p, its_light.shFrame.n, its_light.uv);
-                Color3f Le = its_light.mesh->getEmitter()->eval(emitterRecord);
 
-                // bsdf->sample() returns (fr * cos(theta)) / pdf
-                Lo += Le * weight;
-            }
-        } else {
-            Lo += scene->getBackground(bsdfRay) * weight;
+        // Ruleta Rusa solo a partir del rebote 3 para no meter ruido en los primeros rebotes
+        if (bounces >= 3) {
+            float pSurvive = std::min(weight.maxCoeff(), 0.95f);
+            if (sampler-> next1D() > pSurvive)
+                return Lo;
+            weight /= pSurvive;
         }
-        
-        return Lo;
+
+//        float pSurvive = std::min(weight.maxCoeff(), 0.80f);
+//        if (sampler->next1D() > pSurvive) {
+//            return Lo; // El camino es absorbido
+//        }
+//        weight /= pSurvive; // Re-escalado para mantener el estimador insesgado
+
+        bounces=bounces+1;
+        return weight* Li( scene, sampler, bsdfRay);
+
+//        Intersection its_light;
+//        if (scene->rayIntersect(bsdfRay, its_light)) {
+//            if (its_light.mesh->isEmitter()){
+//                EmitterQueryRecord emitterRecord(its_light.mesh->getEmitter(), its.p, its_light.p, its_light.shFrame.n, its_light.uv);
+//                Color3f Le = its_light.mesh->getEmitter()->eval(emitterRecord);
+//
+//                // bsdf->sample() returns (fr * cos(theta)) / pdf
+//                Lo += Le * weight;
+//            }
+//        } else {
+//            Lo += scene->getBackground(bsdfRay) * weight;
+//        }
+//        
+//        return Lo;
     }
 
     std::string toString() const {
