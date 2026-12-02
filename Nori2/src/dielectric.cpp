@@ -31,6 +31,9 @@ public:
 
         /* Exterior IOR (default: air) */
         m_extIOR = propList.getFloat("extIOR", 1.000277f);
+
+        /* Transmittance color (default: colorless) */
+        m_transmittance = propList.getColor("transmittance", Color3f(1.0f));
     }
 
     Color3f eval(const BSDFQueryRecord &) const {
@@ -59,12 +62,13 @@ public:
         else
         {
             bRec.wo = Reflectance::refract(bRec.wi, Vector3f(0,0,1), m_extIOR, m_intIOR);
-            if (cosThetaI < 0.0f) 
+            if (cosThetaI < 0.0f) {
                 bRec.eta = m_extIOR / m_intIOR;
-            else
+                return Color3f(bRec.eta);
+            } else {
                 bRec.eta = m_intIOR / m_extIOR;
-
-            return Color3f(bRec.eta);
+                return m_transmittance * bRec.eta;
+            }
         }
 
     }
@@ -73,12 +77,14 @@ public:
         return tfm::format(
             "Dielectric[\n"
             "  intIOR = %f,\n"
-            "  extIOR = %f\n"
+            "  extIOR = %f,\n"
+            "  transmittance = %s\n"
             "]",
-            m_intIOR, m_extIOR);
+            m_intIOR, m_extIOR, m_transmittance.toString());
     }
 private:
     float m_intIOR, m_extIOR;
+    Color3f m_transmittance;
 };
 
 NORI_REGISTER_CLASS(Dielectric, "dielectric");
