@@ -1,0 +1,215 @@
+<?xml version='1.0' encoding='utf-8'?>
+
+<scene>
+	<integrator type="path_mis"/>
+
+	<sampler type="independent">
+		<integer name="sampleCount" value="30"/>
+	</sampler>
+
+	<camera type="perspective">
+		<float name="fov" value="45"/>
+		<integer name="width" value="800"/>
+		<integer name="height" value="600"/>
+		<transform name="toWorld">
+			<lookat origin="0, -0.75, 6.25"
+			        target="0, -0.75, 5.25"
+			        up="0, 1, 0"/>
+		</transform>
+	</camera>
+
+	<!-- Luz puntual 
+	<emitter type="pointlight">
+		<point name="position" value="0, 0.70, 8.0"/>
+		<color name="power" value="90 90 90"/>
+	</emitter>
+	-->
+
+
+	<!-- ============================================================ -->
+	<!--  MALLAS                                                       -->
+	<!-- ============================================================ -->
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/columna2.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.75 0.65 0.55"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.5, 0.5, 0.5"/>
+			<rotate angle="-90" axis="0,1,0"/>
+			<translate value="-1.7, -3.3, -6.5"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/columna1.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.75 0.65 0.55"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.5, 0.5, 0.5"/>
+			<rotate angle="-90" axis="0,1,0"/>
+			<translate value="1.7, -3.1, -2.5"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/columna3.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.75 0.65 0.55"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.5, 0.5, 0.5"/>
+			<rotate angle="180" axis="0,1,0"/>
+			<translate value="1.7, -3.4, -6.5"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/columna_suelo.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.75 0.65 0.55"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.5, 0.5, 0.5"/>
+			<rotate angle="-90" axis="0,1,0"/>
+			<translate value="-1.7, -3.1, -2.5"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/suelo2.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.1 0.2 0.4"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.5, 0.5, 0.5"/>
+			<translate value="-4.0, -4.8, -5.2"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/suelo_grieta.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.73 0.73 0.73"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="1.0, 1.0, 1.0"/>
+			<translate value="0.0, -3.3, -5.2"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/esfera_rota.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.85 0.4 0.3"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.5, 0.5, 0.5"/>
+			<rotate angle="30"  axis="1,0,0"/>
+			<rotate angle="110" axis="0,1,0"/>
+			<translate value="1.0, -2.8, -2.0"/>
+		</transform>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/cabeza.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.73 0.73 0.73"/>
+		</bsdf>
+		<transform name="toWorld">
+			<scale value="0.15, 0.15, 0.15"/>
+			<rotate angle="80"  axis="0,1,0"/>
+			<rotate angle="30"  axis="0,0,1"/>
+			<translate value="0.0, -1.4, -2.3"/>
+		</transform>
+	</mesh>
+
+	<!-- Pared derecha -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/pared_der.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.8 0.4 0.1"/>
+		</bsdf>
+		<transform name="toWorld">
+			<translate value="4.0, 0.0, -2.5"/>
+		</transform>
+	</mesh>
+
+	<!-- Techo -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/techo.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.9 0.9 0.9"/>
+		</bsdf>
+		<transform name="toWorld">
+			<translate value="0.0, 0.75, -2.5"/>
+		</transform>
+	</mesh>
+
+	<!-- Luz de área -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/light.obj"/>
+		<emitter type="area">
+			<color name="radiance" value="40 40 40"/>
+		</emitter>
+		<transform name="toWorld">
+			<translate value="0.0, 0.7, 0.0"/>
+		</transform>
+	</mesh>
+    
+
+	<!-- Pared fondo -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/pared_fondo.obj"/>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.9 0.9 0.9"/>
+		</bsdf>
+		<transform name="toWorld">
+			<translate value="0.0, 0.0, -10.0"/>
+		</transform>
+	</mesh>
+
+	<!-- Esfera izquierda (difuso + especular → roughsubstrate) -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/esfera_izq.obj"/>
+		<bsdf type="roughsubstrate">
+			<color name="kd" value="0.1 0.1 0.1"/>
+			<float name="alpha" value="0.02"/>
+			<float name="intIOR" value="3.4"/>
+			<float name="extIOR" value="1.0"/>
+		</bsdf>
+		<transform name="toWorld">
+			<translate value="-4.0, -1.1, -5.2"/>
+		</transform>
+	</mesh>
+
+	<!-- Esfera rota (transmisiva roja, IOR 3.0 → dielectric) -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/esfera_rota_prim.obj"/>
+		<bsdf type="dielectric">
+			<float name="intIOR" value="3.0"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="transmittance" value="0.9 0.1 0.1"/>
+		</bsdf>
+		<transform name="toWorld">
+			<translate value="0.8, -0.5, -1.8"/>
+		</transform>
+	</mesh>
+
+	<!-- Esfera busto (transmisiva verdosa, IOR 1.5 → dielectric) -->
+	<mesh type="obj">
+		<string name="filename" value="meshes/esfera_busto.obj"/>
+		<bsdf type="dielectric">
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="transmittance" value="0.1 0.8 0.4"/>
+		</bsdf>
+		<transform name="toWorld">
+			<translate value="0.1, -1.1, -2.3"/>
+		</transform>
+	</mesh>
+
+</scene>
+
