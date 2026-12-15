@@ -175,11 +175,36 @@ public:
     /// Evaluate the BRDF for the given pair of directions
     Color3f eval(const BSDFQueryRecord& bRec) const {
         /* This is a smooth BSDF -- return zero if the measure is wrong */
-        if (bRec.measure != ESolidAngle)
+        if (bRec.measure != ESolidAngle
+            || Frame::cosTheta(bRec.wi) <= 0
+            || Frame::cosTheta(bRec.wo) <= 0)
             return Color3f(0.0f);
 
+        float cosThetaI = Frame::cosTheta(bRec.wi);
+        float cosThetaO = Frame::cosTheta(bRec.wo);
 
-        throw NoriException("RoughDielectric::eval() is not yet implemented!");
+        float sign = Frame::cosTheta(bRec.wi) >= 0.0f ? 1.0f : -1.0f;
+
+        Vector3f hr = (sign * (bRec.wi + bRec.wo)).normalized();  // change from wh to hr to avoid confusion
+        Vector3f ht = (-1 * (m_extIOR * bRec.wi + m_intIOR * bRec.wo)).normalized();
+        float alpha = m_alpha->eval(bRec.uv)[0];
+
+        float F_r = Reflectance::fresnel(hr.dot(bRec.wi), m_extIOR, m_intIOR);
+        float D_r = Reflectance::BeckmannNDF(hr, alpha);
+        float G_r = Reflectance::G1(bRec.wi, hr, alpha) * Reflectance::G1(bRec.wo, hr, alpha);
+
+        float F_t = Reflectance::fresnel(ht.dot(bRec.wi), m_extIOR, m_intIOR);
+        float D_t = Reflectance::BeckmannNDF(ht, alpha);
+        float G_t = Reflectance::G1(bRec.wi, ht, alpha) * Reflectance::G1(bRec.wo, ht, alpha);
+
+        Color3f f_r = Color3f(F_r * D_r * G_r / (4.0f * cosThetaI * cosThetaO));
+        
+        Color3f f_t = Color3f((bRec.wi.dot(ht)*bRec.wo.dot(ht))/(cosThetaI* cosThetaO))*(m_extIOR*m_extIOR*(1-F_t)*G_t*D_t)/
+                                (m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)*
+                                 m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)); 
+
+        return f_r + f_t;
+        // throw NoriException("RoughDielectric::eval() is not yet implemented!");
     }
 
     /// Evaluate the sampling density of \ref sample() wrt. solid angles
@@ -187,8 +212,18 @@ public:
         /* This is a smooth BSDF -- return zero if the measure is wrong */
         if (bRec.measure != ESolidAngle)
             return 0.0f;
+        
+        float sign = Frame::cosTheta(bRec.wi) >= 0.0f ? 1.0f : -1.0f;
+    
+        Vector3f hr = (sign * (bRec.wi + bRec.wo)).normalized();  // change from wh to hr to avoid confusion
+        Vector3f ht = (-1 * (m_extIOR * bRec.wi + m_intIOR * bRec.wo)).normalized();
 
-        throw NoriException("RoughDielectric::eval() is not yet implemented!");
+        float jaccobian_r = 1.0f / (4.0f * hr.dot(bRec.wo));
+        float jaccobian_t = (m_extIOR*m_extIOR*bRec.wo.dot(ht))/
+                                (m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)*
+                                 m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)); ;
+
+        // throw NoriException("RoughDielectric::eval() is not yet implemented!");
     }
 
     /// Sample the BRDF

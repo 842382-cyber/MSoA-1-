@@ -45,7 +45,7 @@
 	<mesh type="obj">
 		<string name="filename" value="meshes/sphere1.obj"/>
 
-		<bsdf type="roughconductor">
+		<bsdf type="roughdielectric"> <!-- roughconductor -->
 			<color name="R0" value="0.91 0.92 0.92"/>
 			<float name="alpha" value="0.3"/>
 		</bsdf>
@@ -54,7 +54,7 @@
 	<mesh type="obj">
 		<string name="filename" value="meshes/sphere2.obj"/>
 
-		<bsdf type="roughconductor">
+		<bsdf type="roughconductor"> 
 			<color name="R0" value="1.0 0.71 0.29"/>
 			<float name="alpha" value="0.1"/>
 		</bsdf>
