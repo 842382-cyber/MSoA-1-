@@ -1,0 +1,181 @@
+<?xml version='1.0' encoding='utf-8'?>
+
+<scene>
+	<integrator type="path_mis">
+	</integrator>
+
+	<camera type="perspective">
+		<float name="fov" value="60"/>
+		<transform name="toWorld">
+			<lookat target="0, 0, -4" origin="0, 0, 3.5" up="0, 1, 0"/>
+		</transform>
+
+		<integer name="height" value="600"/>
+		<integer name="width" value="800"/>
+	</camera>
+
+	<sampler type="independent">
+		<integer name="sampleCount" value="1024"/>
+	</sampler>
+
+	<!-- Luz puntual en el techo
+	<emitter type="pointlight">
+		<point name="position" value="0, 2.8, -4.0"/>
+		<color name="radiance" value="50, 50, 50"/>
+	</emitter>
+	-->
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/light.obj"/>
+		<transform name="toWorld">
+			<translate value="0.01, -0.795, 1.04"/>
+			<scale value="2.9703, 3.7736, 3.9409"/>
+			<translate value="0, 0, -8.0"/>
+		</transform>
+		<emitter type="area">
+			<color name="radiance" value="50 50 50"/>
+		</emitter>
+	</mesh>
+	
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/walls.obj"/>
+		<transform name="toWorld">
+			<translate value="0.01, -0.795, 1.04"/>
+			<scale value="2.9703, 3.7736, 3.9409"/>
+			<translate value="0, 0, -8.0"/>
+		</transform>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.8 0.8 0.8"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/leftwall.obj"/>
+		<transform name="toWorld">
+			<translate value="0.01, -0.795, 1.04"/>
+			<scale value="2.9703, 3.7736, 3.9409"/>
+			<translate value="0, 0, -8.0"/>
+		</transform>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.1 0.8 0.9"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/rightwall.obj"/>
+		<transform name="toWorld">
+			<translate value="0.01, -0.795, 1.04"/>
+			<scale value="2.9703, 3.7736, 3.9409"/>
+			<translate value="0, 0, -8.0"/>
+		</transform>
+		<bsdf type="diffuse">
+			<color name="albedo" value="0.9 0.1 0.6"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="3.3846, 3.3846, 3.3846"/>
+			<translate value="-1.5, -1.0, -3.8"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.05"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.95 0.95 0.95"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="2.4615, 2.4615, 2.4615"/>
+			<translate value="1.8, 1.5, -4.5"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.1"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.9 0.1 0.1"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="2.1538, 2.1538, 2.1538"/>
+			<translate value="0.2, -2.2, -4.0"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.2"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.3 0.5 0.2"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="1.8462, 1.8462, 1.8462"/>
+			<translate value="-1.2, 1.8, -5.0"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.15"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.2 0.8 0.2"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="1.5385, 1.5385, 1.5385"/>
+			<translate value="2.0, -2.0, -4.2"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.05"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.95 0.95 0.95"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="1.8462, 1.8462, 1.8462"/>
+			<translate value="-0.5, 0.5, -4.8"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.08"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.1 0.1 0.9"/>
+		</bsdf>
+	</mesh>
+
+	<mesh type="obj">
+		<string name="filename" value="meshes/sphere1_.obj"/>
+		<transform name="toWorld">
+			<translate value="0.4214, -0.3321, 0.2800"/>
+			<scale value="2.7692, 2.7692, 2.7692"/>
+			<translate value="1.0, -0.5, -5.5"/>
+		</transform>
+		<bsdf type="roughdielectric">
+			<float name="alpha" value="0.25"/>
+			<float name="intIOR" value="1.5"/>
+			<float name="extIOR" value="1.0"/>
+			<color name="ka" value="0.9 0.8 0.2"/>
+		</bsdf>
+	</mesh>
+</scene>

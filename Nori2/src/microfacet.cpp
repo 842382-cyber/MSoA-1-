@@ -299,29 +299,48 @@ public:
 
     /// Sample the BRDF
     Color3f sample(BSDFQueryRecord& bRec, const Point2f& _sample) const {
-        // Note: Once you have implemented the part that computes the scattered
-        // direction, the last part of this function should simply return the
-        // BRDF value divided by the solid angle density and multiplied by the
-        // cosine factor from the reflection equation, i.e.
-        // return eval(bRec) * Frame::cosTheta(bRec.wo) / pdf(bRec);
         bRec.measure = ESolidAngle;
-        bRec.eta = 1.0f;
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        if (cosThetaI == 0.0f)
+            return Color3f(0.0f);
 
-        float ks = std::max(float(KS_THRES), Reflectance::fresnel(Frame::cosTheta(bRec.wi), m_extIOR, m_intIOR));
+        const float alpha = m_alpha->eval(bRec.uv)[0];
 
-        if (ks >= 1.0f || _sample.x() < ks) { // Reflection
-            Point2f sample2(std::min(_sample.x() / ks, 1.0f - Epsilon), _sample.y()); // manual sampleReuse
-            Vector3f wh = Warp::squareToBeckmann(sample2, m_alpha->eval(bRec.uv)[0]);
-            bRec.wo = 2.0f * bRec.wi.dot(wh) * wh - bRec.wi;
-        } else { // Refraction
-            Point2f sample2(std::min((_sample.x() - ks) / (1.0f - ks), 1.0f - Epsilon), _sample.y()); // manual sampleReuse
-            
+        // Sample the microfacet normal (half-vector) from the Beckmann distribution
+        Vector3f wh = Warp::squareToBeckmann(_sample, alpha);
+        if (cosThetaI < 0.0f)
+            wh = -wh; // Ensure wh points into the same hemisphere as wi
+
+        const float wiDotWh = bRec.wi.dot(wh);
+        const float F = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
+        const float ks = std::max(float(KS_THRES), F);
+
+        // Choose between reflection and refraction based on Fresnel
+        if (ks >= 1.0f || _sample.x() < ks) {
+            // Reflection branch
+            bRec.eta = 1.0f;
+            bRec.wo = 2.0f * wiDotWh * wh - bRec.wi;
+        } else {
+            // Refraction branch
+            const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
+            const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
+            const float eta = etaI / etaO;
+            bRec.eta = eta;
+
+            // Snell's law
+            const float k = 1.0f - eta * eta * (1.0f - wiDotWh * wiDotWh);
+            if (k < 0.0f) {
+                // Total internal reflection fallback
+                bRec.eta = 1.0f;
+                bRec.wo = 2.0f * wiDotWh * wh - bRec.wi;
+            } else {
+                bRec.wo = (eta * wiDotWh - std::sqrt(k)) * wh - eta * bRec.wi;
+            }
         }
 
-        const float cosThetaI = Frame::cosTheta(bRec.wi);
         const float cosThetaO = Frame::cosTheta(bRec.wo);
-        // If any direction is perpendicular to the normal, densitiy is 0
-        if (cosThetaI == 0.0f || cosThetaO == 0.0f)
+        // If outgoing direction is perpendicular to the normal, density is 0
+        if (cosThetaO == 0.0f)
             return Color3f(0.0f);
 
         const float pdfVal = pdf(bRec);
@@ -341,7 +360,7 @@ public:
     void addChild(NoriObject* obj, const std::string& name = "none") {
         switch (obj->getClassType()) {
         case ETexture:
-            if (name == "m_ka")
+            if (name == "ka")
             {
                 delete m_ka;
                 m_ka = static_cast<Texture*>(obj);
