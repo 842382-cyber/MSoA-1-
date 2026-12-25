@@ -175,36 +175,60 @@ public:
     /// Evaluate the BRDF for the given pair of directions
     Color3f eval(const BSDFQueryRecord& bRec) const {
         /* This is a smooth BSDF -- return zero if the measure is wrong */
-        if (bRec.measure != ESolidAngle
-            || Frame::cosTheta(bRec.wi) <= 0
-            || Frame::cosTheta(bRec.wo) <= 0)
+        if (bRec.measure != ESolidAngle)
             return Color3f(0.0f);
 
-        float cosThetaI = Frame::cosTheta(bRec.wi);
-        float cosThetaO = Frame::cosTheta(bRec.wo);
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        const float cosThetaO = Frame::cosTheta(bRec.wo);
+        // If any direction is perpendicular to the normal, densitiy is 0
+        if (cosThetaI == 0.0f || cosThetaO == 0.0f)
+            return Color3f(0.0f);
 
-        float sign = Frame::cosTheta(bRec.wi) >= 0.0f ? 1.0f : -1.0f;
+        const float alpha = m_alpha->eval(bRec.uv)[0];
 
-        Vector3f hr = (sign * (bRec.wi + bRec.wo)).normalized();  // change from wh to hr to avoid confusion
-        Vector3f ht = (-1 * (m_extIOR * bRec.wi + m_intIOR * bRec.wo)).normalized();
-        float alpha = m_alpha->eval(bRec.uv)[0];
+        bool isReflection = cosThetaI * cosThetaO >= 0.0f;
 
-        float F_r = Reflectance::fresnel(hr.dot(bRec.wi), m_extIOR, m_intIOR);
-        float D_r = Reflectance::BeckmannNDF(hr, alpha);
-        float G_r = Reflectance::G1(bRec.wi, hr, alpha) * Reflectance::G1(bRec.wo, hr, alpha);
+        // Reflection branch
+        if (isReflection) {
+            float sign = cosThetaI >= 0.0f ? 1.0f : -1.0f;
+            Vector3f h_r = sign * (bRec.wi + bRec.wo);
 
-        float F_t = Reflectance::fresnel(ht.dot(bRec.wi), m_extIOR, m_intIOR);
-        float D_t = Reflectance::BeckmannNDF(ht, alpha);
-        float G_t = Reflectance::G1(bRec.wi, ht, alpha) * Reflectance::G1(bRec.wo, ht, alpha);
+            if (h_r.squaredNorm() < 1e-12f) return Color3f(0.0f);
 
-        Color3f f_r = Color3f(F_r * D_r * G_r / (4.0f * cosThetaI * cosThetaO));
-        
-        Color3f f_t = Color3f((bRec.wi.dot(ht)*bRec.wo.dot(ht))/(cosThetaI* cosThetaO))*(m_extIOR*m_extIOR*(1-F_t)*G_t*D_t)/
-                                (m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)*
-                                 m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)); 
+            Vector3f wh_r = h_r.normalized();
 
-        return f_r + f_t;
-        // throw NoriException("RoughDielectric::eval() is not yet implemented!");
+            float F_r = Reflectance::fresnel(wh_r.dot(bRec.wi), m_extIOR, m_intIOR);
+            float D_r = Reflectance::BeckmannNDF(wh_r, alpha);
+            float G_r = Reflectance::G1(bRec.wi, wh_r, alpha) * Reflectance::G1(bRec.wo, wh_r, alpha);
+
+            return Color3f(F_r * D_r * G_r / (4.0f * std::abs(cosThetaI) * std::abs(cosThetaO)));
+        }
+
+        // Refraction branch
+
+        // Determine etaI and etaO based on whether the ray enter or exits the material
+        const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
+        const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
+
+        Vector3f h_t = -((etaI * bRec.wi) + (etaO * bRec.wo));
+
+        if (h_t.squaredNorm() < 1e-12f) return Color3f(0.0f);
+
+        Vector3f wh_t = h_t.normalized();
+
+        float wiDotWh = bRec.wi.dot(wh_t);
+        float woDotWh = bRec.wo.dot(wh_t);
+        float denom = etaI * wiDotWh + etaO * woDotWh;
+        if (std::abs(denom) < 1e-6f) return Color3f(0.0f);
+
+        float F_t = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
+        float D_t = Reflectance::BeckmannNDF(wh_t, alpha);
+        float G_t = Reflectance::G1(bRec.wi, wh_t, alpha) * Reflectance::G1(bRec.wo, wh_t, alpha);
+
+        return m_ka->eval(bRec.uv)
+            * (std::abs(wiDotWh) * std::abs(woDotWh)
+                / (std::abs(cosThetaI) * std::abs(cosThetaO)))
+            * (etaO * etaO * (1.0f - F_t) * G_t * D_t / (denom * denom));
     }
 
     /// Evaluate the sampling density of \ref sample() wrt. solid angles
@@ -212,18 +236,65 @@ public:
         /* This is a smooth BSDF -- return zero if the measure is wrong */
         if (bRec.measure != ESolidAngle)
             return 0.0f;
-        
-        float sign = Frame::cosTheta(bRec.wi) >= 0.0f ? 1.0f : -1.0f;
-    
-        Vector3f hr = (sign * (bRec.wi + bRec.wo)).normalized();  // change from wh to hr to avoid confusion
-        Vector3f ht = (-1 * (m_extIOR * bRec.wi + m_intIOR * bRec.wo)).normalized();
 
-        float jaccobian_r = 1.0f / (4.0f * hr.dot(bRec.wo));
-        float jaccobian_t = (m_extIOR*m_extIOR*bRec.wo.dot(ht))/
-                                (m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)*
-                                 m_intIOR*bRec.wi.dot(ht)+ m_extIOR*bRec.wo.dot(ht)); ;
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        const float cosThetaO = Frame::cosTheta(bRec.wo);
+        // If any direction is perpendicular to the normal, densitiy is 0
+        if (cosThetaI == 0.0f || cosThetaO == 0.0f)
+            return 0.0f;
 
-        // throw NoriException("RoughDielectric::eval() is not yet implemented!");
+        const float alpha = m_alpha->eval(bRec.uv)[0];
+
+        bool isReflection = cosThetaI * cosThetaO >= 0.0f;
+
+        // Reflection branch
+        if (isReflection) {
+            const float sign = cosThetaI > 0.0f ? 1.0f : -1.0f;
+            Vector3f h_r = sign * (bRec.wi + bRec.wo);
+            if (h_r.squaredNorm() < 1e-12f)
+                return 0.0f;
+
+            Vector3f wh_r = h_r.normalized();
+            const float wiDotWh = bRec.wi.dot(wh_r);
+            const float woDotWh = bRec.wo.dot(wh_r);
+            if (wiDotWh * cosThetaI <= 0.0f
+                || woDotWh * cosThetaO <= 0.0f
+                || std::abs(woDotWh) < 1e-6f)
+                return 0.0f;
+
+            const float F_r = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
+            const float pdfWh = Warp::squareToBeckmannPdf(wh_r, alpha);
+            const float jacobian = 1.0f / (4.0f * std::abs(woDotWh));
+
+            return F_r * pdfWh * jacobian;
+        }
+
+        // Refraction branch
+
+        // Determine etaI and etaO based on whether the ray enter or exits the material
+        const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
+        const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
+        Vector3f h_t = -((etaI * bRec.wi) + (etaO * bRec.wo));
+        if (h_t.squaredNorm() < 1e-12f)
+            return 0.0f;
+
+        Vector3f wh_t = h_t.normalized();
+        const float wiDotWh = bRec.wi.dot(wh_t);
+        const float woDotWh = bRec.wo.dot(wh_t);
+        if (wiDotWh * cosThetaI <= 0.0f
+            || woDotWh * cosThetaO <= 0.0f)
+            return 0.0f;
+
+        const float denom = etaI * wiDotWh + etaO * woDotWh;
+        if (std::abs(denom) < 1e-6f)
+            return 0.0f;
+
+        const float F_t = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
+        const float pdfWh = Warp::squareToBeckmannPdf(wh_t, alpha);
+        const float jacobian = (etaO * etaO) * std::abs(woDotWh)
+            / (denom * denom);
+
+        return (1.0f - F_t) * pdfWh * jacobian;
     }
 
     /// Sample the BRDF
@@ -234,8 +305,30 @@ public:
         // cosine factor from the reflection equation, i.e.
         // return eval(bRec) * Frame::cosTheta(bRec.wo) / pdf(bRec);
         bRec.measure = ESolidAngle;
+        bRec.eta = 1.0f;
 
-        throw NoriException("RoughDielectric::sample() is not yet implemented!");
+        float ks = std::max(float(KS_THRES), Reflectance::fresnel(Frame::cosTheta(bRec.wi), m_extIOR, m_intIOR));
+
+        if (ks >= 1.0f || _sample.x() < ks) { // Reflection
+            Point2f sample2(std::min(_sample.x() / ks, 1.0f - Epsilon), _sample.y()); // manual sampleReuse
+            Vector3f wh = Warp::squareToBeckmann(sample2, m_alpha->eval(bRec.uv)[0]);
+            bRec.wo = 2.0f * bRec.wi.dot(wh) * wh - bRec.wi;
+        } else { // Refraction
+            Point2f sample2(std::min((_sample.x() - ks) / (1.0f - ks), 1.0f - Epsilon), _sample.y()); // manual sampleReuse
+            
+        }
+
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        const float cosThetaO = Frame::cosTheta(bRec.wo);
+        // If any direction is perpendicular to the normal, densitiy is 0
+        if (cosThetaI == 0.0f || cosThetaO == 0.0f)
+            return Color3f(0.0f);
+
+        const float pdfVal = pdf(bRec);
+        if (pdfVal <= 0.0f)
+            return Color3f(0.0f);
+
+        return eval(bRec) * std::abs(cosThetaO) / pdfVal;
     }
 
     bool isDiffuse() const {

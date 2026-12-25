@@ -20,6 +20,8 @@
 
 #include <nori/object.h>
 
+#include <string>
+
 NORI_NAMESPACE_BEGIN
 
 /**
@@ -39,6 +41,9 @@ public:
     /// Perform an (optional) preprocess step
     virtual void preprocess(const Scene *scene) { }
 
+    
+    virtual void postprocess(const std::string &) { }
+
     /**
      * \brief Sample the incident radiance along a ray
      *
@@ -52,6 +57,10 @@ public:
      *    A (usually) unbiased estimate of the radiance in this direction
      */
     virtual Color3f Li(const Scene *scene, Sampler *sampler, const Ray3f &ray) const = 0;
+
+    virtual Color3f Li(const Scene *scene, Sampler *sampler, const Ray3f &ray, int, int) const {
+        return Li(scene, sampler, ray);
+    }
 
     /**
      * \brief Return the type of object (i.e. Mesh/BSDF/etc.) 

@@ -59,7 +59,10 @@ static void renderBlock(const Scene *scene, Sampler *sampler, ImageBlock &block)
                 Color3f value = camera->sampleRay(ray, pixelSample, apertureSample);
 
                 /* Compute the incident radiance */
-                value *= integrator->Li(scene, sampler, ray);
+                value *= integrator->Li(
+                    scene, sampler, ray,
+                    static_cast<int>(pixelSample.x()),
+                    static_cast<int>(pixelSample.y()));
 
                 /* Store in the image block */
                 block.put(pixelSample, value);
@@ -167,6 +170,8 @@ static void render(Scene* scene, const std::string& filename, bool nogui) {
 
     /* Save tonemapped (sRGB) output using the PNG format */
     bitmap->savePNG(outputName);
+
+    scene->getIntegrator()->postprocess(outputName);
 }
 
 int main(int argc, char **argv) {

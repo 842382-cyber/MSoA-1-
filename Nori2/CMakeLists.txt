@@ -65,6 +65,7 @@ add_executable(nori
   include/nori/sampler.h
   include/nori/scene.h
   include/nori/texture.h
+  include/nori/transient.h
   include/nori/timer.h
   include/nori/transform.h
   include/nori/vector.h
@@ -106,14 +107,17 @@ add_executable(nori
   src/normals.cpp
   src/pointlight.cpp
   src/direct_whitted.cpp
+
   src/direct_ems.cpp
 
   src/direct_mats.cpp
   src/direct_mis.cpp
 
   src/path.cpp
-  src/path_mis.cpp
   src/path_nee.cpp
+  src/path_mis.cpp
+  src/path_mis_transient.cpp
+  src/transient.cpp
 
   # Add your new dependencies here
   # Remember: you might need to rerun cmake after adding any file here!
@@ -127,14 +131,14 @@ option(NORI_BUILD_WARPTEST "Build the warptest GUI" ON)
 if(NORI_BUILD_WARPTEST)
   add_executable(warptest
     include/nori/warp.h
+    include/nori/reflectance.h
     src/warp.cpp
     src/warptest.cpp
     src/microfacet.cpp
+    src/reflectance.cpp
     src/object.cpp
     src/proplist.cpp
     src/common.cpp
-    include/nori/reflectance.h
-    src/reflectance.cpp
   )
 endif()
 
