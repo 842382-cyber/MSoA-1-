@@ -48,6 +48,10 @@ public:
         m_farClip = propList.getFloat("farClip", 1e4f);
 
         m_rfilter = NULL;
+
+        /* Thin lens parameters for Depth of Field */
+        m_lensRadius = propList.getFloat("lensRadius", 0.0f);
+        m_focalDistance = propList.getFloat("focalDistance", 10.0f);
     }
 
     void activate() {
@@ -94,12 +98,27 @@ public:
             samplePosition.x() * m_invOutputSize.x(),
             samplePosition.y() * m_invOutputSize.y(), 0.0f);
 
-        /* Turn into a normalized ray direction, and
-           adjust the ray interval accordingly */
+        /* Turn into a normalized ray direction (in local camera space) */
+        Point3f origin(0.0f, 0.0f, 0.0f);
         Vector3f d = nearP.normalized();
-        float invZ = 1.0f / d.z();
 
-        ray.o = m_cameraToWorld * Point3f(0, 0, 0);
+        /* Apply thin lens model for Depth of Field if lensRadius > 0 */
+        if (m_lensRadius > 0.0f) {
+            /* Sample point on the lens disk */
+            Point2f pLens = m_lensRadius * Warp::squareToUniformDisk(apertureSample);
+
+            /* Compute point on the plane of focus */
+            float ft = m_focalDistance / d.z();
+            Point3f pFocus = origin + d * ft;
+
+            /* Update ray origin and direction for effect of lens */
+            origin = Point3f(pLens.x(), pLens.y(), 0.0f);
+            d = (pFocus - origin).normalized();
+        }
+
+        /* Adjust the ray interval and transform to world space */
+        float invZ = 1.0f / d.z();
+        ray.o = m_cameraToWorld * origin;
         ray.d = m_cameraToWorld * d;
         ray.mint = m_nearClip * invZ;
         ray.maxt = m_farClip * invZ;
@@ -130,6 +149,8 @@ public:
             "  outputSize = %s,\n"
             "  fov = %f,\n"
             "  clip = [%f, %f],\n"
+            "  lensRadius = %f,\n"
+            "  focalDistance = %f,\n"
             "  rfilter = %s\n"
             "]",
             indent(m_cameraToWorld.toString(), 18),
@@ -137,9 +158,12 @@ public:
             m_fov,
             m_nearClip,
             m_farClip,
+            m_lensRadius,
+            m_focalDistance,
             indent(m_rfilter->toString())
         );
     }
+    
 private:
     Vector2f m_invOutputSize;
     Transform m_sampleToCamera;
@@ -147,6 +171,8 @@ private:
     float m_fov;
     float m_nearClip;
     float m_farClip;
+    float m_lensRadius;
+    float m_focalDistance;
 };
 
 NORI_REGISTER_CLASS(PerspectiveCamera, "perspective");
