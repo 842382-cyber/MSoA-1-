@@ -32,14 +32,24 @@ public:
                             float optional_u) const {
 
         lRec.p = m_position;
-        lRec.dist = (lRec.p -lRec.ref).norm();
-        lRec.wi = (lRec.p -lRec.ref) / lRec.dist;
+        lRec.emitter = this;
+        Vector3f direction = lRec.p - lRec.ref;
+        float distanceSquared = direction.squaredNorm();
+        if (distanceSquared == 0.f) {
+            lRec.dist = 0.f;
+            lRec.wi = Vector3f(0.f);
+            lRec.pdf = 0.f;
+            return Color3f(0.f);
+        }
+
+        lRec.dist = std::sqrt(distanceSquared);
+        lRec.wi = direction / lRec.dist;
         // Note that the pdf should be infinite, but for numerical
         // reasons it is more convenient to just leave as 1
         lRec.pdf = 1.;
         // Note that here it is assumed perfect visibility; this means
         // that visibility should be taken care of in the integrator.
-        return m_radiance/(lRec.dist*lRec.dist);
+        return m_radiance / distanceSquared;
     }
 
     // Note that the pdf should be infinite, but for numerical reasons

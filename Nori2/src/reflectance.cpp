@@ -86,7 +86,7 @@ Color3f Reflectance::fresnel(float cosThetaI, const Color3f &R0)
 
 float Reflectance::G1(const Vector3f& wv, const Vector3f &wh, float alpha)
 {
-    float b = 1. / (alpha * sqrt(1 - wv[2] * wv[2]) / wv[2]);
+    float b = std::abs(wv[2]) / (alpha * sqrt(1 - wv[2] * wv[2]));
 
     if (wv.dot(wh) / wv[2] <= 0)
         return 0;

@@ -125,8 +125,7 @@ void Mesh::samplePosition(const Point2f &sample, Point3f &p, Normal3f &n, Point2
     Point2f sample_aux = sample;
     
     // Select a random triangle based on the discrete pdf of triangle areas
-    float pdf;
-    uint32_t idx = m_pdf.sampleReuse(sample_aux.x(), pdf);
+    uint32_t idx = m_pdf.sampleReuse(sample_aux.x());
     // Index of the triangle's vertices
     uint32_t idx0 = m_F(0, idx);
     uint32_t idx1 = m_F(1, idx);
@@ -152,7 +151,12 @@ void Mesh::samplePosition(const Point2f &sample, Point3f &p, Normal3f &n, Point2
         Normal3f n0 = m_N.col(idx0);
         Normal3f n1 = m_N.col(idx1);
         Normal3f n2 = m_N.col(idx2);
-        n = (n0*w + n1*u + n2*v).normalized();
+        Normal3f interpolatedNormal = n0*w + n1*u + n2*v;
+        if (interpolatedNormal.squaredNorm() > 0.f) {
+            n = interpolatedNormal.normalized();
+        } else {
+            n = Normal3f((p1-p0).cross(p2-p0).normalized());
+        }
     } else { // Geometry normal if no vertex normals are provided
         n = Normal3f(
             (p1-p0).cross(p2-p0).normalized()

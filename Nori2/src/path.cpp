@@ -33,6 +33,7 @@ public:
             return Lo;
         }
 
+        // BSDF Sampling (Indirect illumination)
         BSDFQueryRecord bRec(its.toLocal(-ray.d), its.uv);
         Color3f weight = bsdf->sample(bRec, sampler->next2D());
 

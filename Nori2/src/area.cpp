@@ -23,6 +23,7 @@
 #include <nori/warp.h>
 #include <nori/mesh.h>
 #include <nori/texture.h>
+#include <cmath>
 
 NORI_NAMESPACE_BEGIN
 
@@ -55,7 +56,7 @@ public:
 		// Compute the cosine of the angle between the surface normal and the incoming direction
 		float cosTheta = lRec.n.dot(-lRec.wi);
 		// Check if the point is on the front side of the surface
-		if (cosTheta <= 0.f){
+		if (!(cosTheta > 0.f) || !std::isfinite(cosTheta)) {
 			return Color3f(0.f);
 		}
 
@@ -75,23 +76,17 @@ public:
 		// Distance and direction from the reference point to the sampled point on the emitter
 		Vector3f vec = lRec.p - lRec.ref;
 		lRec.dist = vec.norm();
-		if(lRec.dist == 0.f){
+		if (!(lRec.dist > 0.f) || !std::isfinite(lRec.dist)) {
+			lRec.wi = Vector3f(0.f);
 			lRec.pdf = 0.f;
 			return Color3f(0.f);
 		}
 		lRec.wi = vec / lRec.dist;
 
-		// Compute the cosine of the angle between the surface normal and the incoming direction
-		float cosTheta = lRec.n.dot(-lRec.wi);
-		// Check if the point is on the front side of the surface
-		if (cosTheta <= 0.f){
-			lRec.pdf = 0.f;
-			return Color3f(0.f);
-		}
-
 		// Compute the pdf with respect to solid angle
 		lRec.pdf = pdf(lRec);
-		if (lRec.pdf <= 0.f){
+		if (!(lRec.pdf > 0.f) || !std::isfinite(lRec.pdf)) {
+			lRec.pdf = 0.f;
 			return Color3f(0.f);
 		}
 
@@ -107,19 +102,25 @@ public:
 		if (!m_mesh)
 			throw NoriException("There is no shape attached to this Area light!");
 
-		// Compute the cosine of the angle between the surface normal and the incoming direction
-		float cosTheta = lRec.n.dot(-lRec.wi);
+		Vector3f direction = lRec.p - lRec.ref;
+		float distSquared = direction.squaredNorm();
+		if (!(distSquared > 0.f) || !std::isfinite(distSquared))
+			return 0.f;
+
+		Vector3f wi = direction / std::sqrt(distSquared);
+		float cosTheta = lRec.n.dot(-wi);
 		// Check if the point is on the surface of the mesh
-		if (cosTheta <= 0.f){
+		if (!(cosTheta > 0.f) || !std::isfinite(cosTheta)) {
 			return 0.f;
 		}
 
 		// Compute the pdf with respect to solid angle: pdf_solid = pdf_area * dist_squared / cosTheta
 		float pdf_area = m_mesh->pdf(lRec.p);
-		float dist_squared = (lRec.p - lRec.ref).squaredNorm();
-		float pdf_solid = pdf_area * dist_squared / cosTheta;
+		if (!(pdf_area > 0.f) || !std::isfinite(pdf_area))
+			return 0.f;
 
-		return pdf_solid;
+		float pdf_solid = pdf_area * distSquared / cosTheta;
+		return std::isfinite(pdf_solid) ? pdf_solid : 0.f;
 	}
 
 

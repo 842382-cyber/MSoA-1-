@@ -21,6 +21,7 @@
 #include <nori/warp.h>
 #include <filesystem/resolver.h>
 #include <fstream>
+#include <cmath>
 
 
 NORI_NAMESPACE_BEGIN
@@ -85,13 +86,22 @@ public:
 
 	
 	virtual Color3f sample(EmitterQueryRecord& lRec, const Point2f& sample, float optional_u) const {
-		lRec.wi = Warp::squareToUniformSphere(sample);
-		lRec.dist = std::numeric_limits<float>::infinity();
 		lRec.emitter = this;
-		lRec.pdf = pdf(lRec);
-		lRec.p = lRec.ref + lRec.wi;
+		lRec.dist = std::numeric_limits<float>::infinity();
+		if (!std::isfinite(sample.x()) || !std::isfinite(sample.y())
+			|| sample.x() < 0.f || sample.x() > 1.f
+			|| sample.y() < 0.f || sample.y() > 1.f) {
+			lRec.wi = Vector3f(0.f);
+			lRec.p = lRec.ref;
+			lRec.pdf = 0.f;
+			return Color3f(0.f);
+		}
 
-		if (lRec.pdf <= 0.0f)
+		lRec.wi = Warp::squareToUniformSphere(sample);
+		lRec.p = lRec.ref + lRec.wi;
+		lRec.pdf = pdf(lRec);
+
+		if (!(lRec.pdf > 0.f) || !std::isfinite(lRec.pdf))
 			return Color3f(0.0f);
 
 		float phi = atan2(lRec.wi[2], lRec.wi[0]) + m_rotation;
@@ -107,6 +117,11 @@ public:
 	// Assumes all information about the intersection point is already provided inside.
 	// WARNING: Use with care. Malformed EmitterQueryRecords can result in undefined behavior. Plus no visibility is considered.
 	virtual float pdf(const EmitterQueryRecord& lRec) const {
+		float directionLengthSquared = lRec.wi.squaredNorm();
+		if (!std::isfinite(directionLengthSquared)
+			|| std::abs(directionLengthSquared - 1.f) > 1e-4f)
+			return 0.f;
+
 		return Warp::squareToUniformSpherePdf(lRec.wi);
 	}
 

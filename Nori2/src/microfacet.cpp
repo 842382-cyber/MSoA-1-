@@ -46,21 +46,24 @@ public:
     Color3f eval(const BSDFQueryRecord& bRec) const {
         /* This is a smooth BRDF -- return zero if the measure
         is wrong, or when queried for illumination on the backside */
-        if (bRec.measure != ESolidAngle
-            || Frame::cosTheta(bRec.wi) <= 0
-            || Frame::cosTheta(bRec.wo) <= 0)
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        const float cosThetaO = Frame::cosTheta(bRec.wo);
+        if (bRec.measure != ESolidAngle || !(cosThetaI > 0.f) || !(cosThetaO > 0.f))
             return Color3f(0.0f);
 
-        
-        Vector3f wh = (bRec.wi + bRec.wo).normalized();
         float alpha = m_alpha->eval(bRec.uv)[0];
+        if (!std::isfinite(alpha) || alpha <= 0.f)
+            return Color3f(0.f);
+
+        Vector3f wh = bRec.wi + bRec.wo;
+        float halfLength = wh.norm();
+        if (!std::isfinite(halfLength) || halfLength <= 0.f)
+            return Color3f(0.f);
+        wh /= halfLength;
 
         Color3f F = Reflectance::fresnel(wh.dot(bRec.wi), m_R0->eval(bRec.uv));
         float D = Reflectance::BeckmannNDF(wh, alpha);
         float G = Reflectance::G1(bRec.wi, wh, alpha) * Reflectance::G1(bRec.wo, wh, alpha);
-
-        float cosThetaI = Frame::cosTheta(bRec.wi);
-        float cosThetaO = Frame::cosTheta(bRec.wo);
 
         return F * D * G / (4.0f * cosThetaI * cosThetaO);
     }
@@ -69,17 +72,27 @@ public:
     float pdf(const BSDFQueryRecord& bRec) const {
         /* This is a smooth BRDF -- return zero if the measure
         is wrong, or when queried for illumination on the backside */
-        if (bRec.measure != ESolidAngle
-            || Frame::cosTheta(bRec.wi) <= 0
-            || Frame::cosTheta(bRec.wo) <= 0)
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        const float cosThetaO = Frame::cosTheta(bRec.wo);
+        if (bRec.measure != ESolidAngle || !(cosThetaI > 0.f) || !(cosThetaO > 0.f))
             return 0.0f;
 
-        Vector3f wh = (bRec.wi + bRec.wo).normalized();
-        float cosThetaH = wh.dot(bRec.wo);
-        if (cosThetaH <= 0.0f)
-            return 0.0f;
+        float alpha = m_alpha->eval(bRec.uv)[0];
+        if (!std::isfinite(alpha) || alpha <= 0.f)
+            return 0.f;
 
-        return Warp::squareToBeckmannPdf(wh, m_alpha->eval(bRec.uv)[0]) / (4.0f * cosThetaH); // divided by the Jacobian J = 1/ (4*cosThetaH)
+        Vector3f wh = bRec.wi + bRec.wo;
+        float halfLength = wh.norm();
+        if (!std::isfinite(halfLength) || halfLength <= 0.f)
+            return 0.f;
+        wh /= halfLength;
+        const float cosThetaH = wh.dot(bRec.wo);
+        if (!(cosThetaH > 0.f) || !std::isfinite(cosThetaH))
+            return 0.f;
+
+        float pdfWh = Warp::squareToBeckmannPdf(wh, alpha);
+        float result = pdfWh / (4.0f * cosThetaH);
+        return std::isfinite(result) ? result : 0.f;
     }
 
     /// Sample the BRDF
@@ -89,21 +102,26 @@ public:
         // BRDF value divided by the solid angle density and multiplied by the
         // cosine factor from the reflection equation, i.e.
         // return eval(bRec) * Frame::cosTheta(bRec.wo) / pdf(bRec);
-        if (Frame::cosTheta(bRec.wi) <= 0)
+        if (!(Frame::cosTheta(bRec.wi) > 0.f))
             return Color3f(0.0f);
 
         bRec.measure = ESolidAngle;
         bRec.eta = 1.0f;
 
-        Vector3f wh = Warp::squareToBeckmann(_sample, m_alpha->eval(bRec.uv)[0]);
+        float alpha = m_alpha->eval(bRec.uv)[0];
+        if (!std::isfinite(alpha) || alpha <= 0.f)
+            return Color3f(0.f);
+
+        Point2f beckmannSample(_sample.x(), std::min(_sample.y(), 1.f - Epsilon));
+        Vector3f wh = Warp::squareToBeckmann(beckmannSample, alpha);
         bRec.wo = 2.0f * bRec.wi.dot(wh) * wh - bRec.wi;
 
         float cosThetaO = Frame::cosTheta(bRec.wo);
-        if (cosThetaO <= 0)
+        if (!(cosThetaO > 0.f))
             return Color3f(0.0f);
 
         float pdfVal = pdf(bRec);
-        if (pdfVal <= 0.0f)
+        if (!std::isfinite(pdfVal) || pdfVal <= 0.0f)
             return Color3f(0.0f);
 
         return eval(bRec) * cosThetaO / pdfVal;
@@ -180,24 +198,31 @@ public:
 
         const float cosThetaI = Frame::cosTheta(bRec.wi);
         const float cosThetaO = Frame::cosTheta(bRec.wo);
-        // If any direction is perpendicular to the normal, densitiy is 0
-        if (cosThetaI == 0.0f || cosThetaO == 0.0f)
+        if (!std::isfinite(cosThetaI) || !std::isfinite(cosThetaO)
+            || std::abs(cosThetaI) <= Epsilon || std::abs(cosThetaO) <= Epsilon)
             return Color3f(0.0f);
 
         const float alpha = m_alpha->eval(bRec.uv)[0];
 
-        bool isReflection = cosThetaI * cosThetaO >= 0.0f;
+        bool isReflection = cosThetaI * cosThetaO > 0.0f;
 
         // Reflection branch
         if (isReflection) {
-            float sign = cosThetaI >= 0.0f ? 1.0f : -1.0f;
+            float sign = cosThetaI > 0.0f ? 1.0f : -1.0f;
             Vector3f h_r = sign * (bRec.wi + bRec.wo);
 
-            if (h_r.squaredNorm() < 1e-12f) return Color3f(0.0f);
+            if (!std::isfinite(h_r.squaredNorm()) || h_r.squaredNorm() < 1e-12f)
+                return Color3f(0.0f);
 
             Vector3f wh_r = h_r.normalized();
+            if (!std::isfinite(wh_r.z()) || wh_r.z() <= Epsilon)
+                return Color3f(0.0f);
+            float wiDotWh = bRec.wi.dot(wh_r);
+            float woDotWh = bRec.wo.dot(wh_r);
+            if (wiDotWh * cosThetaI <= 0.0f || woDotWh * cosThetaO <= 0.0f)
+                return Color3f(0.0f);
 
-            float F_r = Reflectance::fresnel(wh_r.dot(bRec.wi), m_extIOR, m_intIOR);
+            float F_r = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
             float D_r = Reflectance::BeckmannNDF(wh_r, alpha);
             float G_r = Reflectance::G1(bRec.wi, wh_r, alpha) * Reflectance::G1(bRec.wo, wh_r, alpha);
 
@@ -206,18 +231,26 @@ public:
 
         // Refraction branch
 
-        // Determine etaI and etaO based on whether the ray enter or exits the material
+        // Determine etaI and etaO based on whether the ray enters or exits the material
         const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
         const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
 
         Vector3f h_t = -((etaI * bRec.wi) + (etaO * bRec.wo));
 
-        if (h_t.squaredNorm() < 1e-12f) return Color3f(0.0f);
+        if (!std::isfinite(h_t.squaredNorm()) || h_t.squaredNorm() < 1e-12f)
+            return Color3f(0.0f);
 
         Vector3f wh_t = h_t.normalized();
+        if (wh_t.z() < 0.0f)
+            wh_t = -wh_t;
+        if (!std::isfinite(wh_t.z()) || wh_t.z() <= Epsilon)
+            return Color3f(0.0f);
 
         float wiDotWh = bRec.wi.dot(wh_t);
         float woDotWh = bRec.wo.dot(wh_t);
+        if (wiDotWh * cosThetaI <= 0.0f || woDotWh * cosThetaO <= 0.0f)
+            return Color3f(0.0f);
+
         float denom = etaI * wiDotWh + etaO * woDotWh;
         if (std::abs(denom) < 1e-6f) return Color3f(0.0f);
 
@@ -239,22 +272,30 @@ public:
 
         const float cosThetaI = Frame::cosTheta(bRec.wi);
         const float cosThetaO = Frame::cosTheta(bRec.wo);
-        // If any direction is perpendicular to the normal, densitiy is 0
-        if (cosThetaI == 0.0f || cosThetaO == 0.0f)
+        if (!std::isfinite(cosThetaI) || !std::isfinite(cosThetaO)
+            || std::abs(cosThetaI) <= Epsilon || std::abs(cosThetaO) <= Epsilon)
             return 0.0f;
 
         const float alpha = m_alpha->eval(bRec.uv)[0];
+        const float ks = std::min(
+            std::max(float(KS_THRES), Reflectance::fresnel(cosThetaI, m_extIOR, m_intIOR)),
+            1.0f - Epsilon);
 
-        bool isReflection = cosThetaI * cosThetaO >= 0.0f;
+        bool isReflection = cosThetaI * cosThetaO > 0.0f;
 
         // Reflection branch
         if (isReflection) {
+            if (ks <= 0.0f)
+                return 0.0f;
+
             const float sign = cosThetaI > 0.0f ? 1.0f : -1.0f;
             Vector3f h_r = sign * (bRec.wi + bRec.wo);
-            if (h_r.squaredNorm() < 1e-12f)
+            if (!std::isfinite(h_r.squaredNorm()) || h_r.squaredNorm() < 1e-12f)
                 return 0.0f;
 
             Vector3f wh_r = h_r.normalized();
+            if (!std::isfinite(wh_r.z()) || wh_r.z() <= Epsilon)
+                return 0.0f;
             const float wiDotWh = bRec.wi.dot(wh_r);
             const float woDotWh = bRec.wo.dot(wh_r);
             if (wiDotWh * cosThetaI <= 0.0f
@@ -262,23 +303,29 @@ public:
                 || std::abs(woDotWh) < 1e-6f)
                 return 0.0f;
 
-            const float F_r = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
             const float pdfWh = Warp::squareToBeckmannPdf(wh_r, alpha);
             const float jacobian = 1.0f / (4.0f * std::abs(woDotWh));
 
-            return F_r * pdfWh * jacobian;
+            return ks * pdfWh * jacobian;
         }
 
         // Refraction branch
+        if (ks >= 1.0f)
+            return 0.0f;
 
-        // Determine etaI and etaO based on whether the ray enter or exits the material
+        // Determine etaI and etaO based on whether the ray enters or exits the material
         const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
         const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
         Vector3f h_t = -((etaI * bRec.wi) + (etaO * bRec.wo));
-        if (h_t.squaredNorm() < 1e-12f)
+        if (!std::isfinite(h_t.squaredNorm()) || h_t.squaredNorm() < 1e-12f)
             return 0.0f;
 
         Vector3f wh_t = h_t.normalized();
+        if (wh_t.z() < 0.0f)
+            wh_t = -wh_t;
+        if (!std::isfinite(wh_t.z()) || wh_t.z() <= Epsilon)
+            return 0.0f;
+
         const float wiDotWh = bRec.wi.dot(wh_t);
         const float woDotWh = bRec.wo.dot(wh_t);
         if (wiDotWh * cosThetaI <= 0.0f
@@ -289,60 +336,87 @@ public:
         if (std::abs(denom) < 1e-6f)
             return 0.0f;
 
-        const float F_t = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
         const float pdfWh = Warp::squareToBeckmannPdf(wh_t, alpha);
         const float jacobian = (etaO * etaO) * std::abs(woDotWh)
             / (denom * denom);
 
-        return (1.0f - F_t) * pdfWh * jacobian;
+        return (1.0f - ks) * pdfWh * jacobian;
+    }
+
+    float relativeEta(const BSDFQueryRecord& bRec) const override {
+        const float cosThetaI = Frame::cosTheta(bRec.wi);
+        const float cosThetaO = Frame::cosTheta(bRec.wo);
+        if (cosThetaI * cosThetaO >= 0.0f)
+            return 1.0f;
+
+        const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
+        const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
+        return etaO / etaI;
     }
 
     /// Sample the BRDF
     Color3f sample(BSDFQueryRecord& bRec, const Point2f& _sample) const {
+        // Note: Once you have implemented the part that computes the scattered
+        // direction, the last part of this function should simply return the
+        // BRDF value divided by the solid angle density and multiplied by the
+        // cosine factor from the reflection equation, i.e.
+        // return eval(bRec) * Frame::cosTheta(bRec.wo) / pdf(bRec);
         bRec.measure = ESolidAngle;
         const float cosThetaI = Frame::cosTheta(bRec.wi);
-        if (cosThetaI == 0.0f)
+        if (!std::isfinite(cosThetaI) || std::abs(cosThetaI) <= Epsilon
+            || !std::isfinite(_sample.x()) || !std::isfinite(_sample.y())
+            || _sample.x() < 0.0f || _sample.x() > 1.0f
+            || _sample.y() < 0.0f || _sample.y() > 1.0f)
             return Color3f(0.0f);
 
         const float alpha = m_alpha->eval(bRec.uv)[0];
 
-        // Sample the microfacet normal (half-vector) from the Beckmann distribution
-        Vector3f wh = Warp::squareToBeckmann(_sample, alpha);
-        if (cosThetaI < 0.0f)
-            wh = -wh; // Ensure wh points into the same hemisphere as wi
+        const float ks = std::min(
+            std::max(float(KS_THRES), Reflectance::fresnel(cosThetaI, m_extIOR, m_intIOR)),
+            1.0f - Epsilon);
 
-        const float wiDotWh = bRec.wi.dot(wh);
-        const float F = Reflectance::fresnel(wiDotWh, m_extIOR, m_intIOR);
-        const float ks = std::max(float(KS_THRES), F);
-
-        // Choose between reflection and refraction based on Fresnel
         if (ks >= 1.0f || _sample.x() < ks) {
             // Reflection branch
+            Point2f sample2(std::min(_sample.x() / ks, 1.0f - Epsilon), _sample.y()); // manual sampleReuse
+            Vector3f wh = Warp::squareToBeckmann(sample2, alpha);
+            if (cosThetaI < 0.0f)
+                wh = -wh;
+
+            const float wiDotWh = bRec.wi.dot(wh);
+            if (wiDotWh <= 0.0f)
+                return Color3f(0.0f);
+
             bRec.eta = 1.0f;
             bRec.wo = 2.0f * wiDotWh * wh - bRec.wi;
+            if (cosThetaI * Frame::cosTheta(bRec.wo) <= 0.0f)
+                return Color3f(0.0f);
         } else {
             // Refraction branch
+            Point2f sample2(std::min((_sample.x() - ks) / (1.0f - ks), 1.0f - Epsilon), _sample.y()); // manual sampleReuse
+            Vector3f wh = Warp::squareToBeckmann(sample2, alpha);
+            if (cosThetaI < 0.0f)
+                wh = -wh;
+
+            const float wiDotWh = bRec.wi.dot(wh);
+            if (wiDotWh <= 0.0f)
+                return Color3f(0.0f);
+
             const float etaI = cosThetaI > 0.0f ? m_extIOR : m_intIOR;
             const float etaO = cosThetaI > 0.0f ? m_intIOR : m_extIOR;
             const float eta = etaI / etaO;
-            bRec.eta = eta;
 
             // Snell's law
             const float k = 1.0f - eta * eta * (1.0f - wiDotWh * wiDotWh);
-            if (k < 0.0f) {
-                // Total internal reflection fallback
-                bRec.eta = 1.0f;
-                bRec.wo = 2.0f * wiDotWh * wh - bRec.wi;
-            } else {
-                bRec.wo = (eta * wiDotWh - std::sqrt(k)) * wh - eta * bRec.wi;
-            }
+            if (!std::isfinite(k) || k <= 0.0f)
+                return Color3f(0.0f);
+
+            bRec.eta = etaO / etaI;
+            bRec.wo = (eta * wiDotWh - std::sqrt(k)) * wh - eta * bRec.wi;
+            if (cosThetaI * Frame::cosTheta(bRec.wo) >= 0.0f)
+                return Color3f(0.0f);
         }
 
         const float cosThetaO = Frame::cosTheta(bRec.wo);
-        // If outgoing direction is perpendicular to the normal, density is 0
-        if (cosThetaO == 0.0f)
-            return Color3f(0.0f);
-
         const float pdfVal = pdf(bRec);
         if (pdfVal <= 0.0f)
             return Color3f(0.0f);
@@ -424,8 +498,8 @@ public:
         /* This is a smooth BRDF -- return zero if the measure
         is wrong, or when queried for illumination on the backside */
         if (bRec.measure != ESolidAngle
-            || Frame::cosTheta(bRec.wi) <= 0
-            || Frame::cosTheta(bRec.wo) <= 0)
+            || !(Frame::cosTheta(bRec.wi) > 0.f)
+            || !(Frame::cosTheta(bRec.wo) > 0.f))
             return Color3f(0.0f);
 
         float cosThetaI = Frame::cosTheta(bRec.wi);
@@ -438,8 +512,15 @@ public:
                             (1.0f - std::pow(1.0f - 0.5f * cosThetaI, 5.0f)) *
                             (1.0f - std::pow(1.0f - 0.5f * cosThetaO, 5.0f));
 
-        Vector3f wh = (bRec.wi + bRec.wo).normalized();
         float alpha = m_alpha->eval(bRec.uv)[0];
+        if (!std::isfinite(alpha) || alpha <= 0.f)
+            return Color3f(0.f);
+
+        Vector3f wh = bRec.wi + bRec.wo;
+        float halfLength = wh.norm();
+        if (!std::isfinite(halfLength) || halfLength <= 0.f)
+            return Color3f(0.f);
+        wh /= halfLength;
 
         float F = Reflectance::fresnel(wh.dot(bRec.wi), m_extIOR, m_intIOR);
         float D = Reflectance::BeckmannNDF(wh, alpha);
@@ -455,21 +536,30 @@ public:
         /* This is a smooth BRDF -- return zero if the measure
        is wrong, or when queried for illumination on the backside */
         if (bRec.measure != ESolidAngle
-            || Frame::cosTheta(bRec.wi) <= 0
-            || Frame::cosTheta(bRec.wo) <= 0)
+            || !(Frame::cosTheta(bRec.wi) > 0.f)
+            || !(Frame::cosTheta(bRec.wo) > 0.f))
             return 0.0f;
+
+        float alpha = m_alpha->eval(bRec.uv)[0];
+        if (!std::isfinite(alpha) || alpha <= 0.f)
+            return 0.f;
 
         float ks = std::max(float(KS_THRES), Reflectance::fresnel(Frame::cosTheta(bRec.wi), m_extIOR, m_intIOR));
 
-        Vector3f wh = (bRec.wi + bRec.wo).normalized();
+        Vector3f wh = bRec.wi + bRec.wo;
+        float halfLength = wh.norm();
+        if (!std::isfinite(halfLength) || halfLength <= 0.f)
+            return 0.f;
+        wh /= halfLength;
         float cosThetaH = wh.dot(bRec.wo);
-        float pdf_spec = 0.0f;    
-        if(cosThetaH > 0.0f){
-            pdf_spec = Warp::squareToBeckmannPdf(wh, m_alpha->eval(bRec.uv)[0]) / (4.0f * cosThetaH);
+        float pdf_spec = 0.0f;
+        if (cosThetaH > 0.0f) {
+            pdf_spec = Warp::squareToBeckmannPdf(wh, alpha) / (4.0f * cosThetaH);
         }
         float pdf_diff = Warp::squareToCosineHemispherePdf(bRec.wo);
 
-        return ks * pdf_spec + (1.0f - ks) * pdf_diff;
+        float result = ks * pdf_spec + (1.0f - ks) * pdf_diff;
+        return std::isfinite(result) ? result : 0.f;
     }
 
     /// Sample the BRDF
@@ -479,28 +569,32 @@ public:
         // BRDF value divided by the solid angle density and multiplied by the
         // cosine factor from the reflection equation, i.e.
         // return eval(bRec) * Frame::cosTheta(bRec.wo) / pdf(bRec);
-        if (Frame::cosTheta(bRec.wi) <= 0)
+        if (!(Frame::cosTheta(bRec.wi) > 0.f))
             return Color3f(0.0f);
 
         bRec.measure = ESolidAngle;
         bRec.eta = 1.0f;
 
+        float alpha = m_alpha->eval(bRec.uv)[0];
+        if (!std::isfinite(alpha) || alpha <= 0.f)
+            return Color3f(0.f);
+
         float ks = std::max(float(KS_THRES), Reflectance::fresnel(Frame::cosTheta(bRec.wi), m_extIOR, m_intIOR));
 
         if (ks >= 1.0f || _sample.x() < ks) {
             Point2f sample2(std::min(_sample.x() / ks, 1.0f - Epsilon), _sample.y()); // manual sampleReuse
-            Vector3f wh = Warp::squareToBeckmann(sample2, m_alpha->eval(bRec.uv)[0]);
+            Vector3f wh = Warp::squareToBeckmann(sample2, alpha);
             bRec.wo = 2.0f * bRec.wi.dot(wh) * wh - bRec.wi;
         } else {
             Point2f sample2(std::min((_sample.x() - ks) / (1.0f - ks), 1.0f - Epsilon), _sample.y()); // manual sampleReuse
             bRec.wo = Warp::squareToCosineHemisphere(sample2);
         }
 
-        if (Frame::cosTheta(bRec.wo) <= 0)
+        if (!(Frame::cosTheta(bRec.wo) > 0.f))
             return Color3f(0.0f);
 
         float pdfVal = pdf(bRec);
-        if (pdfVal <= 0.0f)
+        if (!std::isfinite(pdfVal) || pdfVal <= 0.0f)
             return Color3f(0.0f);
 
         return eval(bRec) * Frame::cosTheta(bRec.wo) / pdfVal;

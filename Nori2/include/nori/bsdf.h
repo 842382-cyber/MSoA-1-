@@ -105,6 +105,11 @@ public:
 
     virtual float pdf(const BSDFQueryRecord &bRec) const = 0;
 
+    /// Return the relative IOR for the direction pair in \c bRec
+    virtual float relativeEta(const BSDFQueryRecord &bRec) const {
+        return 1.0f;
+    }
+
     /**
      * \brief Return the type of object (i.e. Mesh/BSDF/etc.)
      * provided by this instance

@@ -50,8 +50,10 @@ static void renderBlock(const Scene *scene, Sampler *sampler, ImageBlock &block)
     /* For each pixel and pixel sample sample */
     for (int y=0; y<size.y(); ++y) {
         for (int x=0; x<size.x(); ++x) {
+            const int pixelX = x + offset.x();
+            const int pixelY = y + offset.y();
             for (uint32_t i=0; i<sampler->getSampleCount(); ++i) {
-                Point2f pixelSample = Point2f((float) (x + offset.x()), (float) (y + offset.y())) + sampler->next2D();
+                Point2f pixelSample = Point2f((float) pixelX, (float) pixelY) + sampler->next2D();
                 Point2f apertureSample = sampler->next2D();
 
                 /* Sample a ray from the camera */
@@ -61,8 +63,7 @@ static void renderBlock(const Scene *scene, Sampler *sampler, ImageBlock &block)
                 /* Compute the incident radiance */
                 value *= integrator->Li(
                     scene, sampler, ray,
-                    static_cast<int>(pixelSample.x()),
-                    static_cast<int>(pixelSample.y()));
+                    pixelX, pixelY);
 
                 /* Store in the image block */
                 block.put(pixelSample, value);

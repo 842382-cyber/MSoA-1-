@@ -50,7 +50,7 @@ public:
                 EmitterQueryRecord emitterRecord(its.p);
                 Color3f Le = em->sample(emitterRecord, sampler->next2D(), 0.0f);
                 if (emitterRecord.pdf > 0.0f && !Le.isZero()) {
-                    float cosTheta = its.shFrame.n.dot(emitterRecord.wi);
+                    float cosTheta = std::abs(its.shFrame.n.dot(emitterRecord.wi));
                     if (cosTheta > 0.0f) {
                         Ray3f shadowRay(its.p, emitterRecord.wi, Epsilon, emitterRecord.dist * (1.0f - 1e-4f));
                         if (!scene->rayIntersect(shadowRay)) {
@@ -75,11 +75,10 @@ public:
 
         // Russian Roulette
         float pSurvive = std::min(weight.maxCoeff(), 0.95f);
-        if (sampler->next1D() < pSurvive) {
-            weight /= pSurvive;
-        } else {
+        if (sampler->next1D() >= pSurvive) {
             return Lo;
         }
+        weight /= pSurvive;
 
         Vector3f wo = its.toWorld(bRec.wo);
         Ray3f bsdfRay(its.p, wo);
