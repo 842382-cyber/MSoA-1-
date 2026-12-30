@@ -6,8 +6,8 @@
 
 	<camera type="perspective">
 		<float name="fov" value="60"/>
-		<float name="lensRadius" value="0.5"/> <!-- Depth of Field -->
-		<float name="focalDistance" value="9.0"/> <!-- Depth of Field -->
+		<float name="lensRadius" value="0.7"/> <!-- Depth of Field -->
+		<float name="focalDistance" value="7.6"/> <!-- Depth of Field -->
 		<transform name="toWorld">
 			<lookat target="0, 0, -4" origin="0, 0, 3.5" up="0, 1, 0"/>
 		</transform>
